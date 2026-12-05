@@ -1,4 +1,6 @@
 "use client";
+import { useListLocation, Toolbar, Pager } from "./list-controls";
+import { listHref, filterRows, paginate } from "../lib/list-view";
 import { RegistryIcon, IconEditor } from "./icons";
 import AirflowControls from "./airflow-controls";
 import { useState, useEffect, useCallback } from "react";
@@ -15,7 +17,6 @@ import {
   Plus,
   RadioTower,
   RefreshCw,
-  Search,
   UserRound,
   Waypoints,
 } from "lucide-react";
@@ -132,13 +133,8 @@ function Stat({ icon: Icon, label, value, tone, onClick }) {
 function Workspace({ user, onLogout }) {
   const admin = user.role === "admin",
     [data, setData] = useState(emptyData),
-    [view, setView] = useState("Schedules"),
     [modal, setModal] = useState(""),
     [selected, select] = useState(null),
-    [filter, setFilter] = useState(""),
-    [sourceId, setSource] = useState(""),
-    [status, setStatus] = useState(""),
-    [sort, setSort] = useState("Updated"),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [revoke, setRevoke] = useState(null);
@@ -172,23 +168,76 @@ function Workspace({ user, onLogout }) {
   const { sources, jobs, duplicates, keys, viewers } = data;
   const bySource = new Map(sources.map((s) => [s.id, s])),
     byJob = new Map(jobs.map((j) => [j.id, j]));
-  const visible = jobs.filter(
-    (j) =>
-      (!sourceId || j.source === sourceId) &&
-      (!status || j.status === status) &&
-      [
-        j.title,
-        j.responsibility,
-        j.cadence,
-        j.externalId,
-        bySource.get(j.source)?.name,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(filter.toLowerCase()),
-  );
-  if (sort === "Next run")
-    visible.sort((a, b) => (a.nextRun || "z").localeCompare(b.nextRun || "z"));
+  const route = useListLocation(admin);
+  const { view, values, navigate, update } = route;
+  const rows = filterRows(view, values, data, bySource, byJob);
+  const list = paginate(rows, values);
+  useEffect(() => {
+    if (loading || error) return;
+    if (
+      (values.page !== undefined && values.page !== String(list.page)) ||
+      (values.size !== undefined && values.size !== String(list.size))
+    ) {
+      navigate(view, { ...values, page: list.page, size: list.size }, true);
+    }
+  }, [loading, error, values, list.page, list.size, navigate, view]);
+  useEffect(() => {
+    const closeDialogs = () => {
+      setModal("");
+      setRevoke(null);
+    };
+    window.addEventListener("popstate", closeDialogs);
+    return () => window.removeEventListener("popstate", closeDialogs);
+  }, []);
+  const sourceFilter = {
+    key: "source",
+    label: "Filter by source",
+    all: "All sources",
+    options: sources.map((s) => [s.id, s.name]),
+  };
+  const names = (items) => [...new Set(items)].sort().map((v) => [v, v]);
+  const filters = {
+    Schedules: [
+      sourceFilter,
+      {
+        key: "status",
+        label: "Filter by status",
+        all: "All statuses",
+        options: statuses.map((s) => [s, s]),
+      },
+    ],
+    Sources: [
+      {
+        key: "kind",
+        label: "Filter by tool",
+        all: "All tools",
+        options: names(sources.map((s) => s.kind)),
+      },
+    ],
+    "Duplicate review": [
+      sourceFilter,
+      {
+        key: "reason",
+        label: "Filter by match reason",
+        all: "All match reasons",
+        options: names(duplicates.flatMap((p) => p.reasons)),
+      },
+    ],
+    Access: [
+      {
+        key: "type",
+        label: "Filter by access type",
+        all: "All access types",
+        options: [
+          ["key", "Integration keys"],
+          ["viewer", "Read-only viewers"],
+        ],
+      },
+      sourceFilter,
+    ],
+  };
+  const toolbar = <Toolbar route={route} filters={filters[view]} />;
+  const pager = <Pager list={list} update={update} />;
   const close = () => setModal(""),
     show = (j) => {
       select(j.id);
@@ -209,17 +258,30 @@ function Workspace({ user, onLogout }) {
           {views
             .filter(([v]) => v !== "Access" || admin)
             .map(([v, I]) => (
-              <button
+              <a
                 key={v}
+                href={listHref(v)}
+                aria-current={v === view ? "page" : undefined}
                 className={v === view ? "nav current" : "nav"}
-                onClick={() => setView(v)}
+                onClick={(e) => {
+                  if (
+                    e.button === 0 &&
+                    !e.ctrlKey &&
+                    !e.metaKey &&
+                    !e.shiftKey &&
+                    !e.altKey
+                  ) {
+                    e.preventDefault();
+                    navigate(v);
+                  }
+                }}
               >
                 <I size={19} />
                 {v}
                 {v === "Duplicate review" && duplicates.length > 0 && (
                   <em>{duplicates.length}</em>
                 )}
-              </button>
+              </a>
             ))}
         </nav>
         <div className="account">
@@ -309,86 +371,51 @@ function Workspace({ user, onLogout }) {
                   tone="orange"
                   label="Total schedules"
                   value={jobs.length}
-                  onClick={() => {
-                    setFilter("");
-                    setSource("");
-                    setStatus("");
-                  }}
+                  onClick={() => navigate("Schedules", { size: values.size })}
                 />
                 <Stat
                   icon={Activity}
                   tone="green"
                   label="Active schedules"
                   value={jobs.filter((j) => j.status === "Active").length}
-                  onClick={() => {
-                    setFilter("");
-                    setSource("");
-                    setStatus("Active");
-                  }}
+                  onClick={() =>
+                    navigate("Schedules", {
+                      status: "Active",
+                      size: values.size,
+                    })
+                  }
                 />
                 <Stat
                   icon={RadioTower}
                   tone="blue"
                   label="Sources"
                   value={sources.length}
-                  onClick={() => setView("Sources")}
+                  onClick={() => navigate("Sources")}
                 />
                 <Stat
                   icon={CopyCheck}
                   tone="purple"
                   label="Possible duplicates"
                   value={duplicates.length}
-                  onClick={() => setView("Duplicate review")}
+                  onClick={() => navigate("Duplicate review")}
                 />
               </div>
               <section className="card">
                 <div className="card-title">
                   <h2>
-                    All schedules <em>{visible.length}</em>
+                    All schedules <em>{list.total}</em>
                   </h2>
                   <select
                     aria-label="Sort schedules"
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value)}
+                    value={values.sort || ""}
+                    onChange={(e) => update({ sort: e.target.value })}
                   >
-                    <option>Updated</option>
-                    <option>Next run</option>
+                    <option value="">Updated</option>
+                    <option value="next">Next run</option>
                   </select>
                 </div>
-                <div className="filters">
-                  <div className="search">
-                    <Search size={17} />
-                    <input
-                      aria-label="Search schedules"
-                      placeholder="Search schedules…"
-                      value={filter}
-                      onChange={(e) => setFilter(e.target.value)}
-                    />
-                  </div>
-                  <select
-                    aria-label="Filter by source"
-                    value={sourceId}
-                    onChange={(e) => setSource(e.target.value)}
-                  >
-                    <option value="">All sources</option>
-                    {sources.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Filter by status"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                  >
-                    <option value="">All statuses</option>
-                    {statuses.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </div>
-                {visible.length ? (
+                {toolbar}
+                {list.total ? (
                   <div className="tablewrap">
                     <table>
                       <thead>
@@ -405,7 +432,7 @@ function Workspace({ user, onLogout }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {visible.map((j) => (
+                        {list.items.map((j) => (
                           <tr key={j.id}>
                             <td>
                               <button
@@ -458,65 +485,74 @@ function Workspace({ user, onLogout }) {
                     }
                   />
                 )}
+                {pager}
               </section>
             </>
           ) : view === "Sources" ? (
-            <div className="sourcegrid">
-              {sources.map((s) => (
-                <article className="card source" key={s.id}>
-                  <div className="stat-icon blue">
-                    {s.icon ? (
-                      <RegistryIcon item={s} type="sources" />
-                    ) : (
-                      <Network size={20} />
+            <section className="source-list">
+              {toolbar}
+              <div className="sourcegrid">
+                {list.items.map((s) => (
+                  <article className="card source" key={s.id}>
+                    <div className="stat-icon blue">
+                      {s.icon ? (
+                        <RegistryIcon item={s} type="sources" />
+                      ) : (
+                        <Network size={20} />
+                      )}
+                    </div>
+                    <small>{s.kind}</small>
+                    <h2>{s.name}</h2>
+                    {s.machine && <p>{s.machine}</p>}
+                    {admin && (
+                      <IconEditor item={s} type="sources" refresh={refresh} />
                     )}
-                  </div>
-                  <small>{s.kind}</small>
-                  <h2>{s.name}</h2>
-                  {s.machine && <p>{s.machine}</p>}
-                  {admin && (
-                    <IconEditor item={s} type="sources" refresh={refresh} />
-                  )}
-                  <button
-                    className="secondary"
-                    onClick={() => {
-                      setSource(s.id);
-                      setStatus("");
-                      setFilter("");
-                      setView("Schedules");
-                    }}
-                  >
-                    View schedules (
-                    {jobs.filter((j) => j.source === s.id).length})
-                  </button>
-                  {s.kind === "Airflow" && (
-                    <AirflowControls
-                      source={s}
-                      admin={admin}
-                      refresh={refresh}
+                    <button
+                      className="secondary"
+                      onClick={() => navigate("Schedules", { source: s.id })}
+                    >
+                      View schedules (
+                      {jobs.filter((j) => j.source === s.id).length})
+                    </button>
+                    {s.kind === "Airflow" && (
+                      <AirflowControls
+                        source={s}
+                        admin={admin}
+                        refresh={refresh}
+                      />
+                    )}
+                  </article>
+                ))}
+                {!list.total && (
+                  <section className="card">
+                    <Blank
+                      icon={Waypoints}
+                      title={
+                        sources.length
+                          ? "No matching sources"
+                          : "No sources yet"
+                      }
+                      description={
+                        sources.length
+                          ? "Try another search or tool."
+                          : "A source can be a single laptop, a scheduler, or an agent instance."
+                      }
                     />
-                  )}
-                </article>
-              ))}
-              {!sources.length && (
-                <section className="card">
-                  <Blank
-                    icon={Waypoints}
-                    title="No sources yet"
-                    description="A source can be a single laptop, a scheduler, or an agent instance."
-                  />
-                </section>
-              )}
-            </div>
+                  </section>
+                )}
+              </div>
+              {pager}
+            </section>
           ) : view === "Duplicate review" ? (
             <section className="card">
               <div className="card-title">
                 <h2>
-                  Possible duplicates <em>{duplicates.length}</em>
+                  Possible duplicates <em>{list.total}</em>
                 </h2>
               </div>
-              {duplicates.length ? (
-                duplicates.map((p) => (
+              {toolbar}
+              {list.total ? (
+                list.items.map((p) => (
                   <article className="pair" key={p.left + p.right}>
                     <div className="pair-jobs">
                       {[p.left, p.right].map((id) => {
@@ -547,76 +583,73 @@ function Workspace({ user, onLogout }) {
               ) : (
                 <Blank
                   icon={GitCompareArrows}
-                  title="No duplicate candidates"
-                  description="Schedules with matching identifiers, names, or similar responsibilities will appear here."
+                  title={
+                    duplicates.length
+                      ? "No matching candidates"
+                      : "No duplicate candidates"
+                  }
+                  description={
+                    duplicates.length
+                      ? "Try another search, source, or match reason."
+                      : "Schedules with matching identifiers, names, or similar responsibilities will appear here."
+                  }
                 />
               )}
+              {pager}
             </section>
           ) : (
-            <div className="access-grid">
-              <section className="card">
-                <div className="card-title">
-                  <h2>
-                    Integration keys <em>{keys.length}</em>
-                  </h2>
+            <section className="card">
+              <div className="card-title">
+                <h2>
+                  Workspace access <em>{list.total}</em>
+                </h2>
+                <button
+                  className="secondary"
+                  onClick={() => setModal(sources.length ? "key" : "source")}
+                >
+                  {sources.length ? "Create key" : "Add source"}
+                </button>
+              </div>
+              {toolbar}
+              {list.items.map((entry) => (
+                <div key={entry.path} className="access-row">
+                  {entry.type === "key" ? (
+                    <KeyRound size={18} />
+                  ) : (
+                    <UserRound size={18} />
+                  )}
+                  <div>
+                    <b>{entry.label}</b>
+                    <small>
+                      {entry.type === "key"
+                        ? [
+                            bySource.get(entry.source)?.name,
+                            permissions[entry.scope],
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : "Read-only viewer"}
+                    </small>
+                  </div>
                   <button
                     className="secondary"
-                    onClick={() => setModal(sources.length ? "key" : "source")}
+                    onClick={() =>
+                      setRevoke({ path: entry.path, label: entry.label })
+                    }
                   >
-                    {sources.length ? "Create key" : "Add source"}
+                    Revoke
                   </button>
                 </div>
-                {keys.map((k) => (
-                  <div className="access-row" key={k.id}>
-                    <KeyRound size={18} />
-                    <div>
-                      <b>{k.label}</b>
-                      <small>
-                        {bySource.get(k.source)?.name} · {permissions[k.scope]}
-                      </small>
-                    </div>
-                    <button
-                      className="secondary"
-                      onClick={() =>
-                        setRevoke({ path: "keys/" + k.id, label: k.label })
-                      }
-                    >
-                      Revoke
-                    </button>
-                  </div>
-                ))}
-                {!keys.length && (
-                  <p className="emptyline">No API keys issued.</p>
-                )}
-              </section>
-              <section className="card">
-                <div className="card-title">
-                  <h2>
-                    Read-only viewers <em>{viewers.length}</em>
-                  </h2>
-                </div>
-                {viewers.map((v) => (
-                  <div className="access-row" key={v.username}>
-                    <UserRound size={18} />
-                    <b>{v.username}</b>
-                    <button
-                      className="secondary"
-                      onClick={() =>
-                        setRevoke({
-                          path: "viewers/" + encodeURIComponent(v.username),
-                          label: v.username,
-                        })
-                      }
-                    >
-                      Revoke
-                    </button>
-                  </div>
-                ))}
-                {!viewers.length && (
-                  <p className="emptyline">No viewer accounts created.</p>
-                )}
-              </section>
-            </div>
+              ))}
+              {!list.total && (
+                <p className="emptyline">
+                  {keys.length || viewers.length
+                    ? "No access entries match these filters."
+                    : "No integration keys or viewers yet."}
+                </p>
+              )}
+              {pager}
+            </section>
           )}
         </div>
       </main>

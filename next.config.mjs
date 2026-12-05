@@ -1,7 +1,14 @@
+import { tabPaths } from "./lib/list-view.js";
 export default {
   output: "standalone",
   poweredByHeader: false,
   serverExternalPackages: ["pg"],
+  async rewrites() {
+    return Object.values(tabPaths).map((source) => ({
+      source,
+      destination: "/",
+    }));
+  },
   async headers() {
     return [
       {
