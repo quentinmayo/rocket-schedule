@@ -1,0 +1,15 @@
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${HOST_PORT:-3147}:3000"
+    environment:
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?Set an admin username}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a strong bootstrap password}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3147}
+      DATABASE_URL: ${DATABASE_URL:-}
+    volumes:
+      - schedules:/app/data
+volumes:
+  schedules:
