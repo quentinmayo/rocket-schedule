@@ -914,3 +914,24 @@ footer {
     font-size: 1.1rem;
   }
 }
+.airflow-sync {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.airflow-sync p {
+  margin: 8px 0;
+}
+.airflow-sync small {
+  margin: 5px 0;
+}
+.airflow-sync label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.airflow-sync button {
+  margin: 12px 8px 0 0;
+}

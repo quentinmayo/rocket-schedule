@@ -86,6 +86,16 @@ Invoke-RestMethod -Method Put -Uri "$env:ROCKET_URL/api/v1/sources/$env:SOURCE_I
 
 For **Dot, Grap bot, Cursor, or a custom harness**, paste the wizard's setup instructions and make the key available to that integration. A source must be able to reach the private registry. With a desktop-only agent, store its chat or project deep link and enable the source-computer flag.
 
+### Airflow sync
+
+For Airflow **2.10.x**, install the [connector DAG](integrations/airflow/rocket_schedule_sync.py) in the DAG folder shared by your scheduler and workers. It uses the existing Airflow metadata session and an outbound connection to Rocket Schedule.
+
+1. In **Sources**, add or reuse the Airflow source. In **Access**, create a **Write own schedules** key for that source. The connector reads its source ID from the key.
+2. In Airflow **Admin → Connections**, add an HTTP connection named `rocket_schedule`. Set **Host** to your complete Rocket Schedule origin, **Password** to the source key, and **Extra** to `{"airflow_url":"https://your-airflow-host"}`. Use the Airflow browser origin in that field. Airflow also supports storing the connection in its secrets backend. [Airflow connection guide](https://airflow.apache.org/docs/apache-airflow/2.10.2/howto/connection.html)
+3. Enable the `rocket_schedule_sync` DAG. In **Sources**, choose **Sync now** or change **Check for changes**. The connector checks the queue every minute, including in manual-only mode. Automatic inventory checks default to 15 minutes and run while the dashboard is closed.
+
+The source card shows the connector heartbeat, last successful check, and number of changed rows. Each inventory includes the connector DAG itself. It updates rows by DAG ID, preserves fields the connector does not supply, and records the latest run result. A DAG that disappears from a complete inventory has its existing linked row marked paused. Airflow continues to own its execution. Rotate the connection password when replacing a source key.
+
 ### HTTP API
 
 All paths below start at `/api/v1`. Send JSON bodies and an `Authorization: Bearer …` header. The read-only health endpoint is `GET /health`.

@@ -67,6 +67,41 @@ test("registering and reviewing scheduled work across permission levels", async 
   const own = await key(a, "own"),
     read = await key(b, "read"),
     global = await key(b, "all");
+  const sync = "sources/" + a + "/sync";
+  await call("POST", sync, undefined, admin);
+  await call("PATCH", sync, { minutes: 0 }, admin);
+  await call("POST", sync + "/claim", undefined, read.auth, 403);
+  await call("POST", sync + "/claim", undefined, global.auth, 403);
+  await call("POST", "sources/" + b + "/sync/claim", undefined, own.auth, 403);
+  const lease = (await call("POST", sync + "/claim", undefined, own.auth)).body
+    .lease;
+  assert.ok(lease);
+  assert.equal(
+    (await call("POST", sync + "/claim", undefined, own.auth)).body.lease,
+    null,
+  );
+  await call(
+    "POST",
+    sync + "/finish",
+    { lease: "stale", ok: true, count: 1, changes: 0 },
+    own.auth,
+    409,
+  );
+  await call(
+    "POST",
+    sync + "/finish",
+    { lease, ok: true, count: 1, changes: 0 },
+    own.auth,
+  );
+  assert.equal(
+    (await call("POST", sync + "/claim", undefined, own.auth)).body.lease,
+    null,
+  );
+  const synced = (await call("GET", "sources", undefined, admin)).body.find(
+    (s) => s.id === a,
+  );
+  assert.ok(Number(synced.sync_success) > 0);
+  assert.equal(synced.sync_minutes, 0);
   const input = {
     title: "Warehouse snapshot",
     cadence: "@daily",

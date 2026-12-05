@@ -1,4 +1,5 @@
 "use client";
+import AirflowControls from "./airflow-controls";
 import { useState, useEffect, useCallback } from "react";
 import {
   Activity,
@@ -476,6 +477,13 @@ function Workspace({ user, onLogout }) {
                     View schedules (
                     {jobs.filter((j) => j.source === s.id).length})
                   </button>
+                  {s.kind === "Airflow" && (
+                    <AirflowControls
+                      source={s}
+                      admin={admin}
+                      refresh={refresh}
+                    />
+                  )}
                 </article>
               ))}
               {!sources.length && (
