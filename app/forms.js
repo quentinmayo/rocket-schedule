@@ -1,4 +1,5 @@
 "use client";
+import { RegistryIcon, IconEditor } from "./icons";
 import { useState } from "react";
 import { KeyRound, Monitor, ExternalLink } from "lucide-react";
 import { fields, permissions, statuses, types } from "../lib/model";
@@ -386,11 +387,16 @@ export function Details({ job: j, source: s, admin, edit, close, refresh }) {
   return (
     <Modal title={j.title} onClose={close}>
       <div className="details-meta">
+        <RegistryIcon
+          item={j.icon ? j : s}
+          type={j.icon ? "jobs" : "sources"}
+        />
         <Badge status={j.status} />
         <span>
           {s.name} · {s.kind}
         </span>
       </div>
+      {admin && <IconEditor item={j} type="jobs" refresh={refresh} />}
       <dl className="rocketfields">
         {fields.map(([k, v], i) => (
           <div key={k}>

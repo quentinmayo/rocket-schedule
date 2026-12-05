@@ -42,6 +42,12 @@ Open [the local workspace](http://localhost:3147). The default port binds to loo
 
 The framework was inspired by Riley Brown's [walkthrough of ChatGPT Dots](https://www.youtube.com/watch?v=djB-2L5STiA&t=357s).
 
+## Custom icons and import helpers
+
+In **Sources**, select **Add icon** to upload a PNG, JPEG, or WebP for a group. Each schedule inherits its source icon. Open a schedule and select **Add icon** for a task-specific override. Removing that override restores the source icon. Images are stored in the registry database and served to signed-in readers.
+
+The [helpers folder](helpers/README.md) includes a Grok Bot routine and avatar exporter for macOS, a Codex automation exporter, and a previewable importer. Export a snapshot, review its source and job counts, and apply it to your private workspace.
+
 ## Access and duplicate review
 
 The administrator can manage schedules, sources, viewers and API keys. **Access → Add viewer** creates a username/password account that can browse all schedules and possible duplicates. Revoking the viewer invalidates their sessions. API keys have one of three permissions.

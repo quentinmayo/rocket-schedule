@@ -111,6 +111,45 @@ test("registering and reviewing scheduled work across permission levels", async 
   };
   const endpoint = "sources/" + a + "/jobs/warehouse";
   const first = (await call("PUT", endpoint, input, own.auth, 201)).body;
+  const png =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a39sAAAAASUVORK5CYII=";
+  const sourceIcon = "sources/" + a + "/icon",
+    jobIcon = "jobs/" + first.id + "/icon";
+  await call("PUT", sourceIcon, { image: "invalid" }, own.auth, 400);
+  await call("PUT", sourceIcon, { image: png }, read.auth, 403);
+  // A generated fixture avoids depending on a particular PNG encoder.
+  const { default: sharp } = await import("sharp");
+  const image = (
+    await sharp({
+      create: { width: 4, height: 4, channels: 3, background: "#448877" },
+    })
+      .png()
+      .toBuffer()
+  ).toString("base64");
+  await call("PUT", sourceIcon, { image }, own.auth);
+  await call("PUT", jobIcon, { image }, own.auth);
+  assert.ok(
+    (await call("GET", "jobs/" + first.id, undefined, read.auth)).body.icon,
+  );
+  const file = await api(
+    new Request(base + "/api/v1/" + jobIcon, { headers: read.auth }),
+    { params: Promise.resolve({ path: jobIcon.split("/") }) },
+  );
+  assert.equal(file.headers.get("content-type"), "image/png");
+  assert.equal(
+    (await sharp(Buffer.from(await file.arrayBuffer())).metadata()).width,
+    96,
+  );
+  await call("DELETE", jobIcon, undefined, own.auth);
+  assert.equal(
+    (await call("GET", "jobs/" + first.id, undefined, admin)).body.icon,
+    "",
+  );
+  assert.ok(
+    (await call("GET", "sources", undefined, admin)).body.find(
+      (s) => s.id === a,
+    ).icon,
+  );
   const modified = (
     await call("PUT", endpoint, { proof: "Snapshot verified" }, own.auth)
   ).body;

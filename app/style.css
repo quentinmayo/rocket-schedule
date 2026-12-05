@@ -935,3 +935,19 @@ footer {
 .airflow-sync button {
   margin: 12px 8px 0 0;
 }
+.registry-icon {
+  object-fit: contain;
+  flex: none;
+  vertical-align: middle;
+  border-radius: 5px;
+}
+.icon-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+.icon-editor button {
+  margin: 0;
+}

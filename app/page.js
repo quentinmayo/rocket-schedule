@@ -1,4 +1,5 @@
 "use client";
+import { RegistryIcon, IconEditor } from "./icons";
 import AirflowControls from "./airflow-controls";
 import { useState, useEffect, useCallback } from "react";
 import {
@@ -411,6 +412,10 @@ function Workspace({ user, onLogout }) {
                                 className="text-btn"
                                 onClick={() => show(j)}
                               >
+                                <RegistryIcon
+                                  item={j.icon ? j : bySource.get(j.source)}
+                                  type={j.icon ? "jobs" : "sources"}
+                                />
                                 {j.title}
                               </button>
                               {j.externalId && <small>{j.externalId}</small>}
@@ -460,11 +465,18 @@ function Workspace({ user, onLogout }) {
               {sources.map((s) => (
                 <article className="card source" key={s.id}>
                   <div className="stat-icon blue">
-                    <Network size={20} />
+                    {s.icon ? (
+                      <RegistryIcon item={s} type="sources" />
+                    ) : (
+                      <Network size={20} />
+                    )}
                   </div>
                   <small>{s.kind}</small>
                   <h2>{s.name}</h2>
                   {s.machine && <p>{s.machine}</p>}
+                  {admin && (
+                    <IconEditor item={s} type="sources" refresh={refresh} />
+                  )}
                   <button
                     className="secondary"
                     onClick={() => {
